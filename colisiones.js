@@ -53,6 +53,10 @@
       this.revisar = false;   // comprobar si el visitante ha aparecido encerrado
       this.cam = new THREE.Vector3();
       this.alts = this.data.alturas.split(/\s+/).map(parseFloat).filter(function (v) { return !isNaN(v); });
+      // Las alturas se pensaron para unos ojos a 1,6 m: se guardan medidas DESDE EL SUELO
+      // (rodillas, cadera, pecho…) y se recalculan para la altura real de cada visitante.
+      this.altsSuelo = this.alts.map(function (a) { return 1.6 - a; }).filter(function (v) { return v > 0.1; });
+      this.altsBase = this.alts.slice();
       // auxiliares reutilizados
       this._ray = new THREE.Ray(); this._lray = new THREE.Ray();
       this._inv = new THREE.Matrix4(); this._mat = new THREE.Matrix4(); this._im = new THREE.Matrix4();
@@ -300,8 +304,24 @@
       if (!this.yaAvisado) { this.yaAvisado = true; console.warn('[colisiones] error ignorado:', e); }
     },
 
+    /* Alguien de más de 1,80 tiene los ojos más altos: si se midiera siempre desde los
+       ojos, el rayo de arriba chocaría con los dinteles de las puertas (y con lámparas,
+       vigas o ramas) y no le dejaría pasar. Se comprueba a la misma altura DEL SUELO que
+       para cualquiera, y solo hasta 5 cm por debajo de sus ojos. */
+    ajustarAlturas: function (camEl) {
+      var h = camEl && camEl !== this.el ? camEl.object3D.position.y : NaN;   // ojos sobre el suelo del rig
+      if (!(h > 0.9 && h < 2.5)) { this.alts = this.altsBase; return; }
+      if (Math.abs(h - (this.hOjos || 0)) < 0.02) return;
+      this.hOjos = h;
+      var lista = [];
+      for (var i = 0; i < this.altsSuelo.length; i++) if (this.altsSuelo[i] <= h - 0.05 + 1e-3) lista.push(h - this.altsSuelo[i]);
+      if (!lista.length) lista.push(Math.max(0.05, h * 0.5));
+      this.alts = lista;
+    },
+
     tickSeguro: function () {
       this.preparar();
+      this.ajustarAlturas(this.camara());
       if (this.revisar && !this.cola.length) {
         this.revisar = false;
         var c = new THREE.Vector3(), camEl = this.camara() || this.el;
@@ -314,6 +334,7 @@
       if (!BVH) return;
       var camEl = this.camara();
       if (!camEl) return;
+      this.ajustarAlturas(camEl);
       camEl.object3D.getWorldPosition(this.cam);
       if (!this.prev) { this.prev = this.cam.clone(); return; }
 
