@@ -367,7 +367,9 @@
     function activatePortal(el) {
       if (!el) { showToast('Apunta a un portal'); return; }
       showToast('Entrando: ' + (el.getAttribute('title') || 'Portal'));
-      setTimeout(function(){ window.location.href = el.dataset.url; }, 600);
+      // el mismo «whoosh» de portal que en el resto de versiones
+      try { var w = new Audio('portal_whoosh.mp3'); w.volume = 0.6; w.play().catch(function(){}); } catch (e) {}
+      setTimeout(function(){ window.location.href = el.dataset.url; }, 1100);
     }
 
     /* ── BOTÓN PORTAL ── */
