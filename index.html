@@ -349,9 +349,20 @@
       if (!cam) return null;
       var rc = new THREE.Raycaster();
       rc.setFromCamera(new THREE.Vector2(0,0), cam);
+      rc.far = 12;   // no abrir portales lejanos a través de las paredes
       var meshes = [];
+      /* OJO: cada portal (a-link) lleva dentro dos esferas INVISIBLES (una de 10 m de
+         radio) para su efecto de «asomarse». El rayo las tocaba y, desde lejos o desde
+         la sala de al lado, apuntar a un portal podía abrir otro (p. ej. los Simpson
+         llevaban a Strange World). Solo cuentan las partes visibles del portal. */
       document.querySelectorAll('.portal').forEach(function(el) {
-        el.object3D.traverse(function(o){ if (o.isMesh) meshes.push(o); });
+        var lk = el.components && el.components.link;
+        var fuera = lk ? [lk.sphereEl, lk.semiSphereEl] : [];
+        el.object3D.traverse(function(o){
+          if (!o.isMesh) return;
+          if (o.el && fuera.indexOf(o.el) >= 0) return;
+          meshes.push(o);
+        });
       });
       var hits = rc.intersectObjects(meshes, true);
       if (!hits.length) return null;
