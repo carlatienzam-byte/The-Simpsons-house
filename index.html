@@ -364,12 +364,31 @@
       return null;
     }
 
+    /* Whoosh de portal: versión corta (1,5 s) y CARGADA DE ANTEMANO. Antes se
+       descargaba al pulsar y la página cambiaba a los 1,1 s: en unos se cortaba
+       y en otros ni llegaba a sonar. Ahora se cambia de página cuando acaba. */
+    var WHOOSH = (function () {
+      try { var a = new Audio('portal_whoosh_corto.mp3'); a.preload = 'auto'; a.load(); return a; } catch (e) { return null; }
+    })();
+
+    // al volver con el botón «atrás» del navegador la página puede venir de la caché
+    window.addEventListener('pageshow', function () { window.__yendoPortal = false; });
+
     function activatePortal(el) {
       if (!el) { showToast('Apunta a un portal'); return; }
+      if (window.__yendoPortal) return;     // el toque dispara touchstart y click: solo una vez
+      window.__yendoPortal = true;
       showToast('Entrando: ' + (el.getAttribute('title') || 'Portal'));
-      // el mismo «whoosh» de portal que en el resto de versiones
-      try { var w = new Audio('portal_whoosh.mp3'); w.volume = 0.6; w.play().catch(function(){}); } catch (e) {}
-      setTimeout(function(){ window.location.href = el.dataset.url; }, 1100);
+      var url = el.dataset.url, hecho = false;
+      function ir() { if (hecho) return; hecho = true; window.location.href = url; }
+      if (WHOOSH) {
+        try {
+          WHOOSH.currentTime = 0; WHOOSH.volume = 1; WHOOSH.onended = ir;
+          var p = WHOOSH.play();
+          if (p && p.catch) p.catch(function () { setTimeout(ir, 600); });
+        } catch (e) { setTimeout(ir, 600); }
+      }
+      setTimeout(ir, WHOOSH ? 1900 : 600);   // por si el navegador no avisa de que ha terminado
     }
 
     /* ── BOTÓN PORTAL ── */
